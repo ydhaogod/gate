@@ -138,7 +138,9 @@ jobs:
               selected.extend(chosen)
           
           if not selected:
-              raise SystemExit('No requested-country residential backups passed repeat checks; retain previous deployment')
+              print('::warning::No requested-country residential backups passed repeat checks; retain previous deployment and skip publishing this run')
+              Path('skip-publish.flag').write_text('1')
+              raise SystemExit(0)
           names = {'US': '美国', 'JP': '日本', 'SG': '新加坡'}
           numbered = {}
           lines = []
@@ -160,6 +162,7 @@ jobs:
           PY
 
       - name: Ensure GitHub Pages is enabled
+        if: hashFiles('skip-publish.flag') == ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -200,31 +203,36 @@ jobs:
           exit 1
 
       - name: Setup Pages
+        if: hashFiles('skip-publish.flag') == ''
         uses: actions/configure-pages@v5
 
       - name: Upload artifact
+        if: hashFiles('skip-publish.flag') == ''
         uses: actions/upload-pages-artifact@v3
         with:
           path: public
 
       - name: Wait for Pages artifact availability
+        if: hashFiles('skip-publish.flag') == ''
         run: sleep 10
 
       - name: Deploy to GitHub Pages
+        if: hashFiles('skip-publish.flag') == ''
         id: deployment
         continue-on-error: true
         uses: actions/deploy-pages@v4
 
       - name: Wait before retrying Pages deployment
-        if: steps.deployment.outcome == 'failure'
+        if: hashFiles('skip-publish.flag') == '' && steps.deployment.outcome == 'failure'
         run: sleep 30
 
       - name: Retry GitHub Pages deployment once
-        if: steps.deployment.outcome == 'failure'
+        if: hashFiles('skip-publish.flag') == '' && steps.deployment.outcome == 'failure'
         id: deployment_retry
         uses: actions/deploy-pages@v4
 
       - name: Show site URL
+        if: hashFiles('skip-publish.flag') == ''
         run: |
           echo "订阅地址：https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/nodes.txt"
           echo "仪表盘：  https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
